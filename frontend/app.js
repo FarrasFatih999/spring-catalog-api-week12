@@ -30,7 +30,17 @@ function clearNotice(element) {
 }
 
 async function requestApi(url, options = {}) {
-    const response = await fetch(url, options);
+    const headers = new Headers(options.headers || {});
+    const token = localStorage.getItem('jwtToken');
+    if (token) headers.set('Authorization', `Bearer ${token}`);
+
+    const response = await fetch(url, { ...options, headers });
+    if (response.status === 401) {
+        // Token hilang, tidak valid, atau kedaluwarsa: hapus lalu kembali ke login.
+        localStorage.removeItem('jwtToken');
+        window.location.replace('login.html');
+        throw new Error('Sesi login tidak valid atau sudah berakhir.');
+    }
     if (response.ok) {
         return response.status === 204 ? null : response.json();
     }
@@ -204,4 +214,14 @@ tableBody.addEventListener('click', async event => {
     }
 });
 
-loadProducts();
+document.getElementById('logoutButton').addEventListener('click', () => {
+    localStorage.removeItem('jwtToken');
+    window.location.replace('login.html');
+});
+
+// Halaman katalog hanya untuk pengguna yang sudah login.
+if (localStorage.getItem('jwtToken')) {
+    loadProducts();
+} else {
+    window.location.replace('login.html');
+}
